@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { get } from "@vercel/blob";
+import { privatePhotoResponseHeaders } from "@/lib/image-signature";
 import { verifyPrivatePhotoAccessToken } from "@/lib/quote-photo-access";
 
 export const runtime = "nodejs";
@@ -20,12 +21,7 @@ export async function GET(request) {
     }
 
     return new NextResponse(result.stream, {
-      headers: {
-        "Content-Type": result.blob.contentType || "application/octet-stream",
-        "Content-Disposition": "inline",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers: privatePhotoResponseHeaders(result.blob.contentType),
     });
   } catch (error) {
     console.error("[quote-photos] fetch failed");

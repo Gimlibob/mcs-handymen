@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { head } from "@vercel/blob";
+import { get, head } from "@vercel/blob";
 import { Resend } from "resend";
 import {
   BACKUP_EMAIL,
@@ -17,6 +17,7 @@ import {
   MAX_TOTAL_PHOTO_SIZE_BYTES,
   QUOTE_BLOB_PREFIX,
 } from "@/lib/quote-limits";
+import { detectImageType, readStreamPrefix } from "@/lib/image-signature";
 import { createPrivatePhotoAccessUrl } from "@/lib/quote-photo-access";
 
 export const runtime = "nodejs";
@@ -143,6 +144,8 @@ function validatePayload(body) {
   };
 }
 
+class PhotoRejectedError extends Error {}
+
 async function assertPrivatePhotosExist(photos) {
   for (const photo of photos) {
     const meta = await head(photo.pathname);
@@ -155,9 +158,20 @@ async function assertPrivatePhotosExist(photos) {
     if (meta.contentType && !ACCEPTED_IMAGE_TYPES.includes(meta.contentType)) {
       // HEIC may be stored with a vendor content-type; pathname extension already validated.
       if (!isAllowedImageType(meta.contentType, photo.pathname)) {
-        throw new Error("Uploaded file type is not allowed.");
+        throw new PhotoRejectedError("Uploaded file type is not allowed.");
       }
     }
+
+    const file = await get(photo.pathname, { access: "private", useCache: false });
+    if (!file || file.statusCode !== 200 || !file.stream) {
+      throw new Error("Uploaded photo could not be verified.");
+    }
+    const detectedType = detectImageType(await readStreamPrefix(file.stream));
+    if (!detectedType) {
+      throw new PhotoRejectedError("Uploaded file is not a valid image.");
+    }
+    // The client-supplied type is untrusted; keep what the bytes actually are.
+    photo.contentType = detectedType;
   }
 }
 
@@ -277,6 +291,10 @@ export async function POST(request) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof PhotoRejectedError) {
+      console.error("[quote] photo rejected by content check");
+      return jsonError("Only JPG, PNG, and HEIC photos are allowed.");
+    }
     console.error("[quote] submission failed");
     return jsonError("Unable to process quote request.", 500);
   }

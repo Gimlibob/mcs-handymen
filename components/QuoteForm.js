@@ -16,6 +16,14 @@ import {
   inquiryDescription,
 } from "@/lib/service-inquiry";
 import {
+  TODO_LIST_EVENT,
+  TODO_LIST_STORAGE_KEY,
+  buildTodoListDescription,
+  mergeTodoListDescription,
+  orderedTodoServices,
+  readTodoListDraft,
+} from "@/lib/home-todo";
+import {
   guessImageContentType,
   isAllowedImageType,
   MAX_PHOTO_SIZE_MB,
@@ -61,6 +69,9 @@ export default function QuoteForm({ initialCity = "" }) {
   const fileInputRef = useRef(null);
   const formId = useId();
   const router = useRouter();
+  const todoBlockRef = useRef("");
+  const projectTypeTouchedRef = useRef(false);
+  const applyingTodoRef = useRef(false);
 
   // City prefill: initial state covers first paint on area pages.
   // Do not remount the form with a changing key — that would wipe in-progress answers.
@@ -95,6 +106,64 @@ export default function QuoteForm({ initialCity = "" }) {
     }
 
     return () => window.removeEventListener(SERVICE_INQUIRY_EVENT, onInquiry);
+  }, []);
+
+  // Home to-do checklist: merge selected services into the description.
+  // Notes the customer already typed are kept. A single known service can
+  // fill an empty Project Type; a choice the customer made is left alone.
+  useEffect(() => {
+    function applyTodoList(detail) {
+      const services = orderedTodoServices(detail?.services);
+      const custom = typeof detail?.custom === "string" ? detail.custom : "";
+      const nextBlock = buildTodoListDescription(services, custom);
+      if (!nextBlock) return;
+
+      const previousBlock = todoBlockRef.current;
+      const single = services.length === 1 ? services[0] : "";
+      const singleKnown = Boolean(single && QUOTE_PROJECT_TYPES.includes(single));
+
+      setStatus("idle");
+      applyingTodoRef.current = true;
+      setFields((current) => {
+        let projectType = current.projectType;
+        let projectTypeOther = current.projectTypeOther;
+
+        if (!projectTypeTouchedRef.current) {
+          if (singleKnown) {
+            projectType = single;
+            projectTypeOther = "";
+          } else {
+            projectType = "";
+            projectTypeOther = "";
+          }
+        }
+
+        return {
+          ...current,
+          description: mergeTodoListDescription(current.description, previousBlock, nextBlock),
+          projectType,
+          projectTypeOther,
+        };
+      });
+
+      todoBlockRef.current = nextBlock;
+      window.setTimeout(() => {
+        applyingTodoRef.current = false;
+      }, 0);
+    }
+
+    function onTodo(event) {
+      applyTodoList(event.detail);
+    }
+
+    window.addEventListener(TODO_LIST_EVENT, onTodo);
+
+    const draft = readTodoListDraft();
+    if (draft?.appliedDescription) {
+      applyTodoList({ services: draft.services, custom: draft.custom });
+    }
+
+    return () => window.removeEventListener(TODO_LIST_EVENT, onTodo);
   }, []);
 
   function updateField(name, value) {
@@ -223,6 +292,13 @@ export default function QuoteForm({ initialCity = "" }) {
       });
       setFiles([]);
       setErrors({});
+      todoBlockRef.current = "";
+      projectTypeTouchedRef.current = false;
+      try {
+        window.sessionStorage.removeItem(TODO_LIST_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
     } catch {
       setStatus("error");
       return;
@@ -381,7 +457,9 @@ export default function QuoteForm({ initialCity = "" }) {
           name="projectType"
           value={fields.projectType}
           onChange={(e) => {
+            if (applyingTodoRef.current) return;
             const value = e.target.value;
+            projectTypeTouchedRef.current = true;
             updateField("projectType", value);
             if (value !== "Other") updateField("projectTypeOther", "");
           }}

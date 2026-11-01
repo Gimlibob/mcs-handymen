@@ -72,24 +72,34 @@ export default function QuoteForm({ initialCity = "" }) {
   const todoBlockRef = useRef("");
   const projectTypeTouchedRef = useRef(false);
   const applyingTodoRef = useRef(false);
+  const inquiryTextRef = useRef("");
 
   // City prefill: initial state covers first paint on area pages.
   // Do not remount the form with a changing key — that would wipe in-progress answers.
-  // Prefill from service-card clicks (smooth-scrolled to this form)
+  // Prefill from a promo click (e.g. Christmas lights). Only fills an empty
+  // description, or one this prefill wrote itself; customer text is kept.
   useEffect(() => {
     function applyServiceInquiry(serviceName) {
       if (!serviceName) return;
       const known = QUOTE_PROJECT_TYPES.includes(serviceName);
       if (!known) return;
 
+      const template = inquiryDescription(serviceName);
+      const previousTemplate = inquiryTextRef.current;
+
       setStatus("idle");
       setErrors({});
-      setFields((prev) => ({
-        ...prev,
-        projectType: serviceName,
-        projectTypeOther: "",
-        description: inquiryDescription(serviceName),
-      }));
+      setFields((prev) => {
+        const current = prev.description.trim();
+        const canReplace = !current || (previousTemplate && current === previousTemplate);
+        return {
+          ...prev,
+          projectType: projectTypeTouchedRef.current ? prev.projectType : serviceName,
+          projectTypeOther: projectTypeTouchedRef.current ? prev.projectTypeOther : "",
+          description: canReplace ? template : prev.description,
+        };
+      });
+      inquiryTextRef.current = template;
     }
 
     function onInquiry(event) {
@@ -98,9 +108,10 @@ export default function QuoteForm({ initialCity = "" }) {
 
     window.addEventListener(SERVICE_INQUIRY_EVENT, onInquiry);
 
+    // Older visits saved the promo choice for the whole session; drop it so it
+    // never prefills a regular quote request.
     try {
-      const stored = window.sessionStorage.getItem(SERVICE_INQUIRY_STORAGE_KEY);
-      if (stored) applyServiceInquiry(stored);
+      window.sessionStorage.removeItem(SERVICE_INQUIRY_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -293,6 +304,7 @@ export default function QuoteForm({ initialCity = "" }) {
       setFiles([]);
       setErrors({});
       todoBlockRef.current = "";
+      inquiryTextRef.current = "";
       projectTypeTouchedRef.current = false;
       try {
         window.sessionStorage.removeItem(TODO_LIST_STORAGE_KEY);
@@ -515,7 +527,7 @@ export default function QuoteForm({ initialCity = "" }) {
           aria-invalid={!!errors.description}
           aria-describedby={errors.description ? `${formId}-description-error` : undefined}
           className={inputClass(errors.description)}
-          placeholder="Tell us what needs to be done, where it's located, and any details that help."
+          placeholder="Please briefly describe the work you need done. Include any helpful details about your project. You can also upload photos to help us better understand the job."
         />
       </Field>
 

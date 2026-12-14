@@ -6,17 +6,17 @@ import { ExternalLink } from "lucide-react";
 import { SERVICE_AREA_PAGES } from "@/lib/service-areas";
 import "leaflet/dist/leaflet.css";
 
-/** Exact golden polygon vertices [lat, lng] */
+/** Exact golden polygon vertices [lat, lng] — covers Manvel through Pearland */
 export const SERVICE_POLYGON = [
-  [29.534421, -95.206934],
-  [29.390749, -95.215308],
+  [29.6250, -95.1850],
+  [29.390749, -95.2000],
   [29.396914, -95.460597],
   [29.553174, -95.495578],
-  [29.580544, -95.431631],
+  [29.6200, -95.3800],
 ];
 
 /** Operational base (fallback center only — never shown as a pin/address) */
-export const MAP_CENTER = { lat: 29.4651, lng: -95.3378 };
+export const MAP_CENTER = { lat: 29.4800, lng: -95.3300 };
 
 const GOLD_STROKE = "#d4af37";
 const GOLD_FILL_OPACITY = 0.2;

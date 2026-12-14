@@ -25,16 +25,16 @@ export default function Logo({ className = "", stackedTagline = false }) {
         {stackedTagline ? (
           <span className="text-[10px] font-medium uppercase leading-tight tracking-wide text-muted sm:tracking-[0.2em]">
             <span className="block whitespace-nowrap">
-              Manvel &middot; Iowa Colony &middot; Rosharon
+              Manvel &middot; Iowa Colony &middot; Rosharon &middot; Alvin
             </span>
             <span className="block whitespace-nowrap">
-              Alvin &middot; Fresno &middot; Friendswood
+              Fresno &middot; Pearland &middot; Friendswood
             </span>
           </span>
         ) : (
           <span className="text-[10px] font-medium uppercase leading-tight tracking-wide text-muted sm:tracking-[0.2em]">
             Manvel &middot; Iowa Colony &middot; Rosharon &middot; Alvin &middot; Fresno &middot;
-            Friendswood
+            Pearland &middot; Friendswood
           </span>
         )}
       </span>
